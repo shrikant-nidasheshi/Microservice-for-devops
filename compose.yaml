@@ -1,0 +1,163 @@
+services:
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: shopsphere-postgres
+    environment:
+      POSTGRES_USER: shopsphere
+      POSTGRES_PASSWORD: shopsphere_password
+      POSTGRES_DB: shopsphere
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopsphere -d shopsphere"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: shopsphere-frontend
+    ports:
+      - "5500:80"
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api_gateway/Dockerfile
+    container_name: shopsphere-api-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      USER_SERVICE_URL: http://user-service:8001
+      PRODUCT_SERVICE_URL: http://product-service:8002
+      CART_SERVICE_URL: http://cart-service:8003
+      ORDER_SERVICE_URL: http://order-service:8004
+      INVENTORY_SERVICE_URL: http://inventory-service:8005
+      PAYMENT_SERVICE_URL: http://payment-service:8006
+    depends_on:
+      - user-service
+      - product-service
+      - cart-service
+      - order-service
+      - inventory-service
+      - payment-service
+    restart: unless-stopped
+
+  # User Service
+  user-service:
+    build:
+      context: .
+      dockerfile: services/user_service/Dockerfile
+    container_name: shopsphere-user
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: postgresql://shopsphere:shopsphere_password@postgres:5432/user_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Product Service
+  product-service:
+    build:
+      context: .
+      dockerfile: services/product_service/Dockerfile
+    container_name: shopsphere-product
+    ports:
+      - "8002:8002"
+    environment:
+      DATABASE_URL: postgresql://shopsphere:shopsphere_password@postgres:5432/product_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Cart Service
+  cart-service:
+    build:
+      context: .
+      dockerfile: services/cart_service/Dockerfile
+    container_name: shopsphere-cart
+    ports:
+      - "8003:8003"
+    environment:
+      DATABASE_URL: postgresql://shopsphere:shopsphere_password@postgres:5432/cart_db
+      PRODUCT_SERVICE_URL: http://product-service:8002
+    depends_on:
+      postgres:
+        condition: service_healthy
+      product-service:
+        condition: service_started
+    restart: unless-stopped
+
+  # Order Service
+  order-service:
+    build:
+      context: .
+      dockerfile: services/order_service/Dockerfile
+    container_name: shopsphere-order
+    ports:
+      - "8004:8004"
+    environment:
+      DATABASE_URL: postgresql://shopsphere:shopsphere_password@postgres:5432/order_db
+      CART_SERVICE_URL: http://cart-service:8003
+      INVENTORY_SERVICE_URL: http://inventory-service:8005
+      PAYMENT_SERVICE_URL: http://payment-service:8006
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cart-service:
+        condition: service_started
+      inventory-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+    restart: unless-stopped
+
+  # Inventory Service
+  inventory-service:
+    build:
+      context: .
+      dockerfile: services/inventory_service/Dockerfile
+    container_name: shopsphere-inventory
+    ports:
+      - "8005:8005"
+    environment:
+      DATABASE_URL: postgresql://shopsphere:shopsphere_password@postgres:5432/inventory_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Payment Service
+  payment-service:
+    build:
+      context: .
+      dockerfile: services/payment_service/Dockerfile
+    container_name: shopsphere-payment
+    ports:
+      - "8006:8006"
+    environment:
+      DATABASE_URL: postgresql://shopsphere:shopsphere_password@postgres:5432/payment_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

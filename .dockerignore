@@ -1,0 +1,14 @@
+.git
+.gitignore
+.DS_Store
+.venv
+**/__pycache__
+**/*.pyc
+**/*.db
+frontend
+db
+start.sh
+README.md
+**/README.Docker.md
+**/compose.y*ml
+**/.dockerignore
