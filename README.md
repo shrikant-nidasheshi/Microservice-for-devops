@@ -4,6 +4,23 @@ This repository contains **application code only** for seven independently runna
 It intentionally does **not** contain Dockerfiles, Docker Compose, Kubernetes manifests, Helm charts, Terraform,
 CI/CD, or cloud configuration. You will implement those yourself.
 
+## Run from Docker Hub
+
+The `dockerhub-compose.yaml` file runs the services using published Docker Hub images:
+
+```bash
+docker compose -f dockerhub-compose.yaml pull
+docker compose -f dockerhub-compose.yaml up -d
+```
+
+Open the application at http://localhost:5500.
+
+To stop and remove the containers:
+
+```bash
+docker compose -f dockerhub-compose.yaml down
+```
+
 ## Services and local ports
 
 | Service | Port | Responsibility |
